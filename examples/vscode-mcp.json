@@ -1,0 +1,19 @@
+{
+  "servers": {
+    "brightsec.com": {
+      "type": "sse",
+      "url": "https://app.brightsec.com/mcp",
+      "headers": {
+        "Authorization": "Api-Key ${input:apiKey}"
+      }
+    }
+  },
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "apiKey",
+      "description": "Enter your Bright API Key",
+      "password": true
+    }
+  ]
+}

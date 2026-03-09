@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "brightsec": {
+      "serverUrl": "https://app.brightsec.com/mcp",
+      "headers": {
+        "Authorization": "Api-Key YOUR_API_KEY"
+      }
+    }
+  }
+}
