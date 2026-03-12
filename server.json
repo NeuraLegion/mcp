@@ -1,0 +1,33 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.brightsec/mcp",
+  "title": "Bright Security",
+  "description": "AI-powered application security testing — scan APIs, discover endpoints, and find vulnerabilities.",
+  "repository": {
+    "url": "https://github.com/NeuraLegion/mcp",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "websiteUrl": "https://docs.brightsec.com",
+  "remotes": [
+    {
+      "type": "sse",
+      "url": "https://app.brightsec.com/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Api-Key {BRIGHTSEC_API_KEY}",
+          "isSecret": true,
+          "isRequired": true,
+          "variables": {
+            "BRIGHTSEC_API_KEY": {
+              "description": "Your Bright API key",
+              "isRequired": true,
+              "isSecret": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
