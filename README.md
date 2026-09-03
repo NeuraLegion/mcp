@@ -129,62 +129,99 @@ Any MCP-compatible client that supports **remote HTTP/SSE servers** can connect 
 
 ## Available Tools
 
-Bright MCP exposes the following tools to your AI assistant:
+Bright MCP exposes 36 tools to your AI assistant. Each one also carries MCP
+[tool annotations](https://modelcontextprotocol.io/docs/concepts/tools), so a client can tell
+read-only lookups from calls that change state before asking you to confirm:
+
+| Kind | Meaning |
+| ---- | ------- |
+| read | Read-only. `readOnlyHint: true`. |
+| write | Creates or updates something, but nothing is lost. `destructiveHint: false`. |
+| destructive | Deletes, cancels, or sends attack traffic at a target. `destructiveHint: true`. |
 
 ### Project Management
 
-| Tool | Description |
-| ---- | ----------- |
-| **listProjects** | List all projects accessible to your API key. Use this to find project IDs needed for other operations. |
+| Tool | Kind | Required | Description |
+| ---- | ---- | -------- | ----------- |
+| **listProjects** | read | — | List all projects available to the API key. Use this to find the project IDs needed for other operations. Filter with `id` (an array of project IDs). |
 
 ### Endpoint Discovery
 
-| Tool | Description |
-| ---- | ----------- |
-| **runDiscovery** | Discover API endpoints using crawling (`crawlerUrls`) or API definitions (`fileId` from `uploadApiDefinition`). Before running, check if the project already has entrypoints with `listEntrypoints`. For private/local targets, specify a connected repeater via `repeaters`. |
-| **getDiscoveryStatus** | Get the current status of a discovery run. |
-| **listDiscoveries** | List discovery history for a project. View past discovery runs or monitor ongoing endpoint discovery. |
-| **uploadApiDefinition** | Upload an API definition file (OpenAPI/Swagger) by URL or content. Returns a file ID to reference in discovery runs. |
+| Tool | Kind | Required | Description |
+| ---- | ---- | -------- | ----------- |
+| **runDiscovery** | destructive | `projectId`, `name` | Discover API endpoints using crawling (`crawlerUrls`) or API definitions (`fileId` from `uploadApiDefinition`). At least one of the two is required. Crawling submits forms on the target, hence "destructive". For private/local targets, pass a connected repeater via `repeaters`. |
+| **getDiscoveryStatus** | read | `projectId`, `discoveryId` | Get the current status of a discovery run. |
+| **stopDiscovery** | destructive | `projectId`, `discoveryId` | Stop a running discovery. Only succeeds when the discovery is in a stoppable state. |
+| **listDiscoveries** | read | `projectId` | List discovery history for a project. View past discovery runs or monitor ongoing endpoint discovery. |
+| **uploadApiDefinition** | write | `projectId` | Upload an API definition file (OpenAPI/Swagger) by URL or content. Provide either `url`, or both `content` and `filename`. Returns a file ID to reference in discovery runs. |
+| **getDiscoveryLogs** | read | `projectId`, `discoveryId` | Get engine logs for a discovery, with severity, search, and cursor filters. |
+| **getDiscoveryWarnings** | read | `projectId`, `discoveryId` | Get warnings recorded on a discovery run. |
 
 ### Entrypoint Management
 
-| Tool | Description |
-| ---- | ----------- |
-| **listEntrypoints** | List discovered API endpoints/URLs for a project. Use this to select entrypoints for scans or evaluate attack surface coverage. Supports filtering by HTTP method, status, and text search. |
-| **getEntrypoint** | Get detailed information about a specific entrypoint by ID, including headers, body, and configuration. |
-| **addEntrypoint** | Add a new entrypoint to a project. Entrypoints define HTTP requests (method, URL, headers, body) that can be used for security scanning. |
-| **editEntrypoint** | Update an existing entrypoint. Modify the HTTP request definition, authentication, or repeater settings. |
+| Tool | Kind | Required | Description |
+| ---- | ---- | -------- | ----------- |
+| **listEntrypoints** | read | `projectId` | List discovered API endpoints/URLs for a project. Use this to select entrypoints for scans or evaluate attack surface coverage. Filter by HTTP method, status, host, and text search. |
+| **getEntrypoint** | read | `projectId`, `entrypointId` | Get detailed information about a specific entrypoint by ID, including headers, body, and configuration. |
+| **addEntrypoint** | write | `projectId`, `request` | Add a new entrypoint to a project. Entrypoints define HTTP requests (method, URL, headers, body) that can be used for security scanning. |
+| **editEntrypoint** | write | `projectId`, `entrypointId`, `request` | Update an existing entrypoint. Modify the HTTP request definition, authentication, or repeater settings. |
+| **deleteEntrypoint** | destructive | `projectId`, `entrypointId` | Delete an entrypoint from a project. Cannot be undone. |
+| **listScanEntrypoints** | read | `projectId`, `scanId` | List entrypoints observed during a specific scan, including the scan-to-project mapping in `targetEntrypointId`. |
+| **getScanEntrypoint** | read | `projectId`, `scanId`, `entrypointId` | Get detailed request/response data for a scan entrypoint. |
+| **listDiscoveryEntrypoints** | read | `projectId`, `discoveryId` | List entrypoints observed during a specific discovery, including the discovery-to-project mapping in `targetEntrypointId`. |
+| **getDiscoveryEntrypoint** | read | `projectId`, `discoveryId`, `entrypointId` | Get detailed request/response data for a discovery entrypoint. |
+
+> **Which entrypoint ID goes where.** `listScanEntrypoints` and `listDiscoveryEntrypoints` return two IDs
+> per row. Their `id` is scoped to that scan or discovery and only works with `getScanEntrypoint` /
+> `getDiscoveryEntrypoint`. The project-level ID that `runScan` and `getEntrypoint` expect is
+> `targetEntrypointId`. `listEntrypoints.id` is already project-level.
 
 ### Security Scanning
 
-| Tool | Description |
-| ---- | ----------- |
-| **runScan** | Start a security scan against selected entrypoints. Supports targeting specific entrypoints by ID or by status (e.g., `new`, `changed`, `vulnerable`). Configure which tests to run or use a scan template. For private/local targets, specify a connected repeater. |
-| **getScanStatus** | Get the current status of a running scan. |
-| **listScans** | List scan history for a project. View past scan results or check the status of multiple ongoing scans. |
-| **listTests** | List all available security tests (e.g., SQL injection, XSS, CSRF) that can be included in scans. |
+| Tool | Kind | Required | Description |
+| ---- | ---- | -------- | ----------- |
+| **runScan** | destructive | `projectId`, `name` | Start a security scan. Target either specific entrypoints via `entrypointIds` **or** every entrypoint matching `entrypointStatuses` — not both. Configure tests via `tests` (tag identifiers from `listTests`) **or** `templateId` — again not both. For private/local targets, pass a connected repeater via `repeaters` (array, not `repeaterId`). |
+| **getScanStatus** | read | `projectId`, `scanId` | Get the current status of a scan run. |
+| **stopScan** | destructive | `projectId`, `scanId` | Stop a running scan. Only succeeds when the scan is in a stoppable state. |
+| **listScans** | read | `projectId` | List scan history for a project. View past scan results or check the status of multiple ongoing scans. |
+| **listTests** | read | — | List all available security tests (e.g., SQL injection, XSS, CSRF). The `tag` of each result is what `runScan` expects in `tests`. |
+| **getScanLogs** | read | `projectId`, `scanId` | Get engine logs for a scan, with severity, search, and cursor filters. |
+| **getScanWarnings** | read | `projectId`, `scanId` | Get scan errors and warnings, with mitigation details when available. |
 
 ### Vulnerability Management
 
-| Tool | Description |
-| ---- | ----------- |
-| **listIssues** | List security vulnerabilities found for a project. Filter by severity (`Low`, `Medium`, `High`, `Critical`), status (`new`, `recurring`, `resolved`, `ignored`), or entrypoint. |
+| Tool | Kind | Required | Description |
+| ---- | ---- | -------- | ----------- |
+| **listVulnerabilities** | read | `projectId` | List security vulnerabilities across all scans in a project. Filter by severity (`low`, `medium`, `high`, `critical`), status (`new`, `recurring`, `resolved`, `ignored`), entrypoint, or certainty. |
+| **listScanVulnerabilities** | read | `projectId`, `scanId` | List vulnerabilities found during a specific scan. Adds filters for CVE, host, method, labels, type, and SLA. |
+| **getScanVulnerability** | read | `projectId`, `scanId`, `vulnerabilityId` | Get full detail for one finding. Set `includeEvidence: true` for the raw HTTP request/response. |
+
+> **Getting to finding details.** `listVulnerabilities` is a project-wide overview and carries no scan
+> context, and there is no project-level detail tool. To read a full finding you need a `scanId`, so go
+> `listScans` → `listScanVulnerabilities` → `getScanVulnerability`.
 
 ### Authentication Configuration
 
-| Tool | Description |
-| ---- | ----------- |
-| **listAuths** | List authentication configurations for a project. Use before scanning protected endpoints that require authentication. |
-| **getAuth** | Get detailed information about a specific authentication configuration. |
-| **addAuth** | Create a new authentication configuration. Supports multiple auth types: static headers, OAuth 2.0/OIDC, multi-step HTTP flows, NTLM, browser-based login, and recorded browser flows. |
-| **editAuth** | Update an existing authentication configuration. |
+| Tool | Kind | Required | Description |
+| ---- | ---- | -------- | ----------- |
+| **listAuths** | read | `projectId` | List authentication configurations for a project. Use before scanning protected endpoints that require authentication. |
+| **getAuth** | read | `authObjectId` | Get detailed information about a specific authentication configuration. |
+| **addAuth** | write | `projectId`, `name`, `type`, `config`, `test` | Create a new authentication configuration. Supports static headers, OAuth 2.0/OIDC, multi-step HTTP flows, NTLM, browser-based login, and recorded browser flows. |
+| **editAuth** | write | `projectId`, `authObjectId`, `name`, `type`, `config`, `test` | Update an existing authentication configuration. |
+| **testAuth** | write | — | Run an authentication test and get an explicit verdict plus per-step evidence. Pass exactly one of `authObjectId` (saved) or `authObject` (unsaved). Treat `verified: false`, or any `tests[]` entry with `failed: true`, as auth not verified. |
+| **deleteAuth** | destructive | `authObjectId` | Delete an authentication configuration. Cannot be undone. |
 
 ### Private/Local Target Access
 
-| Tool | Description |
-| ---- | ----------- |
-| **createRepeater** | Create a repeater for accessing private/local targets. After creation, run the Bright CLI to start the repeater and establish the connection. |
-| **listRepeaters** | List repeaters and their connection status. Verify a repeater is connected before scanning non-public applications. |
+| Tool | Kind | Required | Description |
+| ---- | ---- | -------- | ----------- |
+| **createRepeater** | write | `projectId`, `name` | Create a repeater for accessing private/local targets. The response includes the arguments for starting it with the Bright CLI. |
+| **listRepeaters** | read | — | List repeaters, their connection `status`, and the projects each one serves. |
+| **deleteRepeater** | destructive | `repeaterId` | Delete a repeater. Cannot be undone. |
+
+> **`active` is not `status`.** `active` is an administrative flag and is true even for repeaters that
+> nothing is connected to. Only a repeater whose `status` is `connected` can serve a scan or discovery.
+> A freshly created repeater stays `disconnected` until the Bright CLI is actually running.
 
 ---
 
@@ -226,8 +263,8 @@ The assistant will:
 
 The assistant will:
 1. List your projects
-2. Query issues filtered by `Critical` and `High` severity
-3. Present findings with details
+2. Query `listVulnerabilities` filtered by `critical` and `high` severity
+3. Drill into the ones that matter via `listScanVulnerabilities` and `getScanVulnerability`
 
 ### Scan with Authentication
 
