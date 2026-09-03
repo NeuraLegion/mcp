@@ -135,7 +135,7 @@ Take a SARIF file as input, extract SAST findings and correlated application end
 
 ### Phase 5: Correlate & Report
 
-15. **Retrieve findings**: Call Bright's `listIssues` tool for the project to get all DAST findings.
+15. **Retrieve findings**: For each `scanId` from step 13, call Bright's `listScanVulnerabilities` tool to get that scan's DAST findings. Use `getScanVulnerability` (with `includeEvidence: true`) for the detail of anything you plan to report. `listVulnerabilities` gives a project-wide overview, but its items carry no `scanId`, so they cannot be expanded into full findings.
 16. **Correlate SAST ↔ DAST**:
     - For each SAST finding, check if Bright found a corresponding DAST issue on the same endpoint with the same vulnerability class.
     - Mark as:
